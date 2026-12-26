@@ -1,5 +1,30 @@
 # MIMIK Changelog
 
+## v0.12 — 2026-12-25
+
+The real unslop: a structural redesign of every screen, not a
+recolour (v0.10 changed the palette and was rejected for it).
+No features change; every control and behaviour is where it was.
+
+- The tab bar is a rail now: no boxes, quiet text, and the live
+  tab is lit by a single phosphor rule underneath.
+- Sections are a hairline and a bold title instead of a frame;
+  lists and tables sit directly on the surface as readout rows,
+  padded and hairline-separated, instead of boxes inside boxes.
+- The Record header is a bench header: the mark at 40px, the
+  wordmark at display size with its tagline, and live readout
+  cells on the right (STATE, SAVED FLOWS, HELD OUT) that move
+  with the app.
+- Capture pads are bench tiles: a state rail down the left edge
+  (grey idle, phosphor selected, red recording), 17px titles,
+  mono subtitles.
+- The live strip is a dark scope panel in both themes; buttons
+  are square instrument keys (radius 4); scrollbars are thin
+  and styled; menus and the status bar follow the same system.
+- Patterns adapted from the Open UI library: Linear's quiet
+  chrome (hairlines over boxes, one indicator) and Grafana's
+  instrument planes and first-class readouts.
+
 ## v0.11 — 2026-12-25
 
 Trap Scan: MIMIK now watches for software traps in the apps it

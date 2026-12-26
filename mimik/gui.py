@@ -56,94 +56,145 @@ def _settings():
 
 STYLESHEET = """
 QMainWindow, QWidget { background: #171613; color: #ece9e1; font-size: 14px; }
-QTabWidget::pane { border: 1px solid #33322c; }
-QTabBar::tab { background: #201f1b; padding: 10px 18px; margin-right: 2px; }
-QTabBar::tab:selected { background: #2a2924; color: #ece9e1; }
-QPushButton { background: #27261f; border: 1px solid #45423a; border-bottom: 2px solid #55524a; border-radius: 6px; padding: 10px 16px; }
-QPushButton:hover { background: #2e2d26; }
-QPushButton:pressed { background: #1c1b17; border-bottom: 1px solid #45423a; }
-QPushButton:disabled { color: #6b675e; }
-QPushButton#big { font-size: 16px; padding: 14px; background: #ece9e1; color: #1c1b17; border: 1px solid #ece9e1; }
+/* v0.12: the tab rail is a rail, not a row of boxes: quiet text,
+   the live tab lit by one phosphor rule underneath. */
+QTabWidget::pane { border: none; border-top: 1px solid #33322c; }
+QTabBar::tab { background: transparent; color: #a39e93; padding: 12px 20px; border-bottom: 3px solid transparent; }
+QTabBar::tab:selected { background: #1f1e1a; color: #ece9e1; border-bottom: 3px solid #7fb069; }
+QTabBar::tab:hover { color: #ece9e1; }
+QPushButton { background: #27261f; border: 1px solid #45423a; border-radius: 4px; padding: 10px 16px; }
+QPushButton:hover { background: #2e2d26; border-color: #55524a; }
+QPushButton:pressed { background: #1c1b17; }
+QPushButton:disabled { color: #6b675e; border-color: #33322c; }
+QPushButton#big { font-size: 17px; padding: 16px; background: #ece9e1; color: #1c1b17; border: 1px solid #ece9e1; border-radius: 4px; }
 QPushButton#big:hover { background: #ffffff; }
 QPushButton#big:pressed { background: #d8d4c9; }
 /* v0.6 T11: visible focus ring (entry 001): phosphor green, quiet. */
 QPushButton:focus, QToolButton:focus, QComboBox:focus, QListWidget:focus, QTableWidget:focus, QTextEdit:focus, QLineEdit:focus, QCheckBox:focus { border: 2px solid #7fb069; }
-QListWidget, QTableWidget, QTextEdit, QComboBox {
-    background: #1f1e1a; border: 1px solid #33322c; }
+/* v0.12: lists are readout rows on the surface, hairline-separated,
+   not boxes inside boxes. */
+QListWidget, QTableWidget { background: transparent; border: none; border-top: 1px solid #33322c; }
+QListWidget::item, QTableWidget::item { padding: 9px 10px; border-bottom: 1px solid #26251f; }
 QListWidget::item:selected, QTableWidget::item:selected { background: #2c3626; color: #ece9e1; }
+QTextEdit, QComboBox, QLineEdit { background: #1f1e1a; border: 1px solid #33322c; border-radius: 4px; }
 QComboBox { padding: 6px; }
-QGroupBox { border: 1px solid #33322c; border-radius: 8px; margin-top: 12px; padding-top: 8px; }
-QGroupBox::title { color: #a39e93; }
-QLabel#banner { background: #26251f; padding: 8px 12px; }
+QLineEdit { padding: 8px; }
+/* v0.12: sections are a hairline and a voice, not a frame. */
+QGroupBox { border: none; border-top: 1px solid #33322c; margin-top: 18px; padding-top: 10px; }
+QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; padding-right: 8px; color: #ece9e1; font-weight: bold; }
+QLabel#banner { background: #26251f; padding: 10px 14px; border-radius: 4px; }
 QLabel#explain { color: #a39e93; font-size: 12px; }
-QLabel#section { font-size: 15px; font-weight: bold; }
-QLabel#wordmark { font-size: 20px; color: #ece9e1; }
+QLabel#section { font-size: 14px; font-weight: bold; color: #ece9e1; }
+QLabel#wordmark { font-size: 26px; color: #ece9e1; }
+QLabel#tagline { color: #a39e93; font-size: 12px; }
+QLabel#readoutlabel { color: #a39e93; font-size: 11px; }
+QLabel#readoutvalue { font-family: monospace; font-size: 16px; color: #ece9e1; }
 QDialog { background: #201f1b; border: 1px solid #45423a; }
 QDialog QLabel { background: transparent; }
-QWidget#livestrip { background: #201f1b; }
+QWidget#livestrip { background: #100f0d; border-top: 2px solid #33322c; }
 QWidget#livestrip QLabel { font-family: monospace; }
 QLabel#livedot { color: #e06c6c; font-size: 16px; }
-QToolButton { background: #27261f; border: 1px solid #45423a; border-bottom: 2px solid #55524a; border-radius: 6px; padding: 8px 12px; text-align: left; }
-QToolButton:pressed { background: #1c1b17; border-bottom: 1px solid #45423a; }
-QFrame#pad { background: #27261f; border: 1px solid #45423a; border-bottom: 2px solid #55524a; border-radius: 8px; }
+QToolButton { background: #27261f; border: 1px solid #45423a; border-radius: 4px; padding: 8px 12px; text-align: left; }
+QToolButton:pressed { background: #1c1b17; }
+QFrame#pad { background: #201f1b; border: 1px solid #3a382f; border-radius: 6px; }
+QFrame#padrail { background: #45423a; border: none; }
 QFrame#tile { background: #201f1b; border: 1px solid #3a382f; border-radius: 16px; }
 QFrame#tile QLabel { background: transparent; }
-QFrame#pad[padState="selected"] { border: 2px solid #7fb069; background: #232b1c; }
-QFrame#pad[padState="recording"] { border: 2px solid #e06c6c; background: #2e2120; }
+QFrame#pad[padState="selected"] { border: 1px solid #7fb069; background: #232b1c; }
+QFrame#pad[padState="selected"] QFrame#padrail { background: #7fb069; }
+QFrame#pad[padState="recording"] { border: 1px solid #e06c6c; background: #2e2120; }
+QFrame#pad[padState="recording"] QFrame#padrail { background: #e06c6c; }
 QFrame#pad[padPressed="true"] { background: #1c1b17; }
 /* v0.6 T11: a focused pad rings near-white, so focus never reads
    as selection (green) or recording (red). */
 QFrame#pad:focus { border: 2px solid #ece9e1; }
-QLabel#padtitle { font-size: 15px; font-weight: bold; background: transparent; }
+QLabel#padtitle { font-size: 17px; font-weight: bold; background: transparent; }
 QLabel#padtitle:disabled { color: #6b675e; }
-QLabel#padsub { font-size: 12px; color: #a39e93; background: transparent; }
+QLabel#padsub { font-family: monospace; font-size: 12px; color: #a39e93; background: transparent; }
 QLabel#padsub:disabled { color: #6b675e; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: #45423a; border-radius: 5px; min-height: 30px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
+QScrollBar::handle:horizontal { background: #45423a; border-radius: 5px; min-width: 30px; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+QCheckBox { spacing: 8px; }
+QMenu { background: #201f1b; border: 1px solid #45423a; padding: 6px; }
+QMenu::item { padding: 8px 24px 8px 12px; }
+QMenu::item:selected { background: #2c3626; }
+QStatusBar { border-top: 1px solid #33322c; }
 """
 
 LIGHT_STYLESHEET = """
 QMainWindow, QWidget { background: #f4f3ef; color: #1e1d1a; font-size: 14px; }
-QTabWidget::pane { border: 1px solid #d5d2c9; }
-QTabBar::tab { background: #e8e6df; padding: 10px 18px; margin-right: 2px; }
-QTabBar::tab:selected { background: #ffffff; color: #1e1d1a; }
-QPushButton { background: #ffffff; border: 1px solid #c2bfb4; border-bottom: 2px solid #aeaa9e; border-radius: 6px; padding: 10px 16px; }
-QPushButton:hover { background: #f7f6f2; }
-QPushButton:pressed { background: #eae8e1; border-bottom: 1px solid #c2bfb4; }
-QPushButton:disabled { color: #a09c91; }
-QPushButton#big { font-size: 16px; padding: 14px; background: #26251f; color: #f2f0e9; border: 1px solid #26251f; }
+/* v0.12: the tab rail is a rail, not a row of boxes: quiet text,
+   the live tab lit by one phosphor rule underneath. */
+QTabWidget::pane { border: none; border-top: 1px solid #d5d2c9; }
+QTabBar::tab { background: transparent; color: #5e5b52; padding: 12px 20px; border-bottom: 3px solid transparent; }
+QTabBar::tab:selected { background: #ffffff; color: #1e1d1a; border-bottom: 3px solid #4c7a38; }
+QTabBar::tab:hover { color: #1e1d1a; }
+QPushButton { background: #ffffff; border: 1px solid #c2bfb4; border-radius: 4px; padding: 10px 16px; }
+QPushButton:hover { background: #f7f6f2; border-color: #aeaa9e; }
+QPushButton:pressed { background: #eae8e1; }
+QPushButton:disabled { color: #a09c91; border-color: #d5d2c9; }
+QPushButton#big { font-size: 17px; padding: 16px; background: #26251f; color: #f2f0e9; border: 1px solid #26251f; border-radius: 4px; }
 QPushButton#big:hover { background: #35332c; }
 QPushButton#big:pressed { background: #100f0d; }
 /* v0.6 T11: visible focus ring (entry 001): phosphor green, quiet. */
 QPushButton:focus, QToolButton:focus, QComboBox:focus, QListWidget:focus, QTableWidget:focus, QTextEdit:focus, QLineEdit:focus, QCheckBox:focus { border: 2px solid #4c7a38; }
-QListWidget, QTableWidget, QTextEdit, QComboBox {
-    background: #ffffff; border: 1px solid #d5d2c9; }
+/* v0.12: lists are readout rows on the surface, hairline-separated,
+   not boxes inside boxes. */
+QListWidget, QTableWidget { background: transparent; border: none; border-top: 1px solid #d5d2c9; }
+QListWidget::item, QTableWidget::item { padding: 9px 10px; border-bottom: 1px solid #e8e6df; }
 QListWidget::item:selected, QTableWidget::item:selected { background: #e2ecd6; color: #1e1d1a; }
+QTextEdit, QComboBox, QLineEdit { background: #ffffff; border: 1px solid #d5d2c9; border-radius: 4px; }
 QComboBox { padding: 6px; }
-QGroupBox { border: 1px solid #d5d2c9; border-radius: 8px; margin-top: 12px; padding-top: 8px; }
-QGroupBox::title { color: #5e5b52; }
-QLabel#banner { background: #e8e6df; padding: 8px 12px; }
+QLineEdit { padding: 8px; }
+/* v0.12: sections are a hairline and a voice, not a frame. */
+QGroupBox { border: none; border-top: 1px solid #d5d2c9; margin-top: 18px; padding-top: 10px; }
+QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; padding-right: 8px; color: #1e1d1a; font-weight: bold; }
+QLabel#banner { background: #e8e6df; padding: 10px 14px; border-radius: 4px; }
 QLabel#explain { color: #5e5b52; font-size: 12px; }
-QLabel#section { font-size: 15px; font-weight: bold; }
-QLabel#wordmark { font-size: 20px; color: #1e1d1a; }
+QLabel#section { font-size: 14px; font-weight: bold; color: #1e1d1a; }
+QLabel#wordmark { font-size: 26px; color: #1e1d1a; }
+QLabel#tagline { color: #5e5b52; font-size: 12px; }
+QLabel#readoutlabel { color: #5e5b52; font-size: 11px; }
+QLabel#readoutvalue { font-family: monospace; font-size: 16px; color: #1e1d1a; }
+/* v0.12: the live strip stays a dark scope panel in both themes. */
 QDialog { background: #ffffff; border: 1px solid #c2bfb4; }
 QDialog QLabel { background: transparent; }
-QWidget#livestrip { background: #e8e6df; }
-QWidget#livestrip QLabel { font-family: monospace; }
-QLabel#livedot { color: #c0392b; font-size: 16px; }
-QToolButton { background: #ffffff; border: 1px solid #c2bfb4; border-bottom: 2px solid #aeaa9e; border-radius: 6px; padding: 8px 12px; text-align: left; }
-QToolButton:pressed { background: #eae8e1; border-bottom: 1px solid #c2bfb4; }
-QFrame#pad { background: #ffffff; border: 1px solid #c2bfb4; border-bottom: 2px solid #aeaa9e; border-radius: 8px; }
+QWidget#livestrip { background: #26251f; border-top: 2px solid #d5d2c9; }
+QWidget#livestrip QLabel { font-family: monospace; color: #ece9e1; }
+QLabel#livedot { color: #e06c6c; font-size: 16px; }
+QToolButton { background: #ffffff; border: 1px solid #c2bfb4; border-radius: 4px; padding: 8px 12px; text-align: left; }
+QToolButton:pressed { background: #eae8e1; }
+QFrame#pad { background: #ffffff; border: 1px solid #d5d2c9; border-radius: 6px; }
+QFrame#padrail { background: #c2bfb4; border: none; }
 QFrame#tile { background: #faf9f6; border: 1px solid #d5d2c9; border-radius: 16px; }
 QFrame#tile QLabel { background: transparent; }
-QFrame#pad[padState="selected"] { border: 2px solid #4c7a38; background: #e7efdb; }
-QFrame#pad[padState="recording"] { border: 2px solid #c0392b; background: #f4e3e0; }
+QFrame#pad[padState="selected"] { border: 1px solid #4c7a38; background: #e7efdb; }
+QFrame#pad[padState="selected"] QFrame#padrail { background: #4c7a38; }
+QFrame#pad[padState="recording"] { border: 1px solid #c0392b; background: #f4e3e0; }
+QFrame#pad[padState="recording"] QFrame#padrail { background: #c0392b; }
 QFrame#pad[padPressed="true"] { background: #eae8e1; }
 /* v0.6 T11: a focused pad rings near-black, so focus never reads
    as selection (green) or recording (red). */
 QFrame#pad:focus { border: 2px solid #1e1d1a; }
-QLabel#padtitle { font-size: 15px; font-weight: bold; background: transparent; }
+QLabel#padtitle { font-size: 17px; font-weight: bold; background: transparent; }
 QLabel#padtitle:disabled { color: #a09c91; }
-QLabel#padsub { font-size: 12px; color: #5e5b52; background: transparent; }
+QLabel#padsub { font-family: monospace; font-size: 12px; color: #5e5b52; background: transparent; }
 QLabel#padsub:disabled { color: #a09c91; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: #c2bfb4; border-radius: 5px; min-height: 30px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
+QScrollBar::handle:horizontal { background: #c2bfb4; border-radius: 5px; min-width: 30px; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+QCheckBox { spacing: 8px; }
+QMenu { background: #ffffff; border: 1px solid #c2bfb4; padding: 6px; }
+QMenu::item { padding: 8px 24px 8px 12px; }
+QMenu::item:selected { background: #e2ecd6; }
+QStatusBar { border-top: 1px solid #d5d2c9; }
 """
 
 HIGH_CONTRAST_STYLESHEET = """
@@ -167,7 +218,10 @@ QGroupBox::title { color: #ffff00; }
 QLabel#banner { background: #ffffff; color: #000000; padding: 8px 12px; font-weight: bold; }
 QLabel#explain { color: #e0e0e0; font-size: 12px; }
 QLabel#section { font-size: 15px; font-weight: bold; }
-QLabel#wordmark { font-size: 20px; font-weight: bold; color: #ffff00; }
+QLabel#wordmark { font-size: 26px; font-weight: bold; color: #ffff00; }
+QLabel#tagline { color: #e0e0e0; font-size: 12px; }
+QLabel#readoutlabel { color: #e0e0e0; font-size: 11px; }
+QLabel#readoutvalue { font-family: monospace; font-size: 16px; color: #ffffff; }
 QDialog { background: #000000; border: 2px solid #ffffff; }
 QDialog QLabel { background: transparent; }
 QWidget#livestrip { background: #000000; }
@@ -175,15 +229,18 @@ QLabel#livedot { color: #ff6b6b; font-size: 16px; }
 QToolButton { background: #000000; border: 2px solid #ffffff; border-radius: 6px; padding: 8px 12px; text-align: left; }
 QToolButton:pressed { background: #333333; }
 QFrame#pad { background: #000000; border: 2px solid #ffffff; border-radius: 8px; }
+QFrame#padrail { background: #ffffff; border: none; }
 QFrame#tile { background: #000000; border: 2px solid #ffffff; border-radius: 16px; }
 QFrame#tile QLabel { background: transparent; }
 QFrame#pad[padState="selected"] { border: 2px solid #ffff00; background: #1a1a1a; }
+QFrame#pad[padState="selected"] QFrame#padrail { background: #ffff00; }
 QFrame#pad[padState="recording"] { border: 2px solid #ff6b6b; background: #1a0000; }
+QFrame#pad[padState="recording"] QFrame#padrail { background: #ff6b6b; }
 QFrame#pad[padPressed="true"] { background: #333333; }
 /* v0.6 T13: a focused pad rings white, so focus never reads as
    selection (yellow) or recording (red). */
 QFrame#pad:focus { border: 2px solid #ffffff; }
-QLabel#padtitle { font-size: 15px; font-weight: bold; background: transparent; }
+QLabel#padtitle { font-size: 17px; font-weight: bold; background: transparent; }
 QLabel#padtitle:disabled { color: #808080; }
 QLabel#padsub { font-size: 12px; color: #e0e0e0; background: transparent; }
 QLabel#padsub:disabled { color: #808080; }
@@ -846,8 +903,19 @@ class _PadButton(QFrame):
         self.setFocusPolicy(Qt.StrongFocus)
         self.setProperty("padState", "idle")
         self.setProperty("padPressed", False)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(12, 10, 12, 10)
+        # v0.12: a bench tile, not a box: a state rail down the
+        # left edge (grey idle, phosphor selected, red recording,
+        # driven by the same padState property), then the words.
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.rail = QFrame()
+        self.rail.setObjectName("padrail")
+        self.rail.setFixedWidth(5)
+        self.rail.setAttribute(Qt.WA_TransparentForMouseEvents)
+        outer.addWidget(self.rail)
+        lay = QVBoxLayout()
+        lay.setContentsMargins(14, 12, 14, 12)
         self.title_label = QLabel(title)
         self.title_label.setObjectName("padtitle")
         self.title_label.setAttribute(Qt.WA_TransparentForMouseEvents)
@@ -857,6 +925,8 @@ class _PadButton(QFrame):
         self.subtitle_label.setWordWrap(True)
         self.subtitle_label.setAttribute(Qt.WA_TransparentForMouseEvents)
         lay.addWidget(self.subtitle_label)
+        outer.addLayout(lay, 1)
+        self.setMinimumHeight(92)
 
     def set_state(self, state):
         """idle | selected | recording — re-polish so the
@@ -1202,6 +1272,18 @@ class MainWindow(QMainWindow):
             self.status_flows.setText(text)
             if self.live_strip is not None:
                 self.live_strip.setVisible(False)
+        # v0.12: the header readouts mirror the same state.
+        recording = (self.worker is not None
+                     and self._record_started is not None)
+        self.head_state.setText("Recording" if recording
+                                else "Proxy stopped")
+        self.head_flows.setText(str(self._saved_flows))
+        try:
+            held = sum(1 for f in traps.load_state()["flags"]
+                       if f.get("state") == traps.QUARANTINED)
+            self.head_held.setText(str(held))
+        except Exception:
+            pass
         self._update_tray()
 
     # ---- close + startup safety ---------------------------------------------
@@ -1935,6 +2017,21 @@ class MainWindow(QMainWindow):
 
     # ---- Record tab ----------------------------------------------------------
 
+    def _readout_cell(self, layout, label, value):
+        """One instrument readout (v0.12): a small label over a
+        mono value. Returns the value label so callers can keep
+        it live."""
+        col = QVBoxLayout()
+        col.setSpacing(0)
+        name = QLabel(label)
+        name.setObjectName("readoutlabel")
+        col.addWidget(name)
+        val = QLabel(value)
+        val.setObjectName("readoutvalue")
+        col.addWidget(val)
+        layout.addLayout(col)
+        return val
+
     def _record_tab(self):
         # Toy surface (v0.5 item 16, U34; pads v0.6 T16): tap a pad
         # to start, Stop to end — nothing else visible by default.
@@ -1967,19 +2064,33 @@ class MainWindow(QMainWindow):
         # a blank label, never a crash.
         head = QHBoxLayout()
         self.identity_icon = QLabel()
-        pix = window_icon().pixmap(32, 32)
+        pix = window_icon().pixmap(40, 40)
         if not pix.isNull():
             self.identity_icon.setPixmap(pix)
         head.addWidget(self.identity_icon)
+        title_col = QVBoxLayout()
+        title_col.setSpacing(0)
         self.identity_wordmark = QLabel("MIMIK")
         self.identity_wordmark.setObjectName("wordmark")
-        head.addWidget(self.identity_wordmark)
+        title_col.addWidget(self.identity_wordmark)
+        tagline = QLabel(
+            "Capture your own app's traffic, then turn it into a "
+            "Python library. Own accounts only.")
+        tagline.setObjectName("tagline")
+        title_col.addWidget(tagline)
+        head.addLayout(title_col)
         head.addStretch(1)
+        # v0.12: the header carries the bench readouts — state,
+        # saved flows, trap holds — as instrument cells, kept live
+        # by _update_status_bar.
+        self.head_state = self._readout_cell(head, "STATE",
+                                             "Proxy stopped")
+        head.addSpacing(32)
+        self.head_flows = self._readout_cell(head, "SAVED FLOWS",
+                                             "0")
+        head.addSpacing(32)
+        self.head_held = self._readout_cell(head, "HELD OUT", "0")
         lay.addLayout(head)
-
-        lay.addWidget(QLabel(
-            "Capture your own app's traffic, then turn it into a Python "
-            "library. Own accounts only."))
         self.start_here = QLabel(
             "Start here: 1 Record an app → 2 pick a host on Hosts and "
             "Learn → 3 Generate a client.")
@@ -4728,12 +4839,16 @@ class MainWindow(QMainWindow):
         self.auto_learn_check.toggled.connect(self._toggle_auto_learn)
         lay.addWidget(self.auto_learn_check)
 
-        lay.addWidget(QLabel("Saved presets:"))
+        _sec4 = QLabel("Saved presets:")
+        _sec4.setObjectName("section")
+        lay.addWidget(_sec4)
         self.presets_list = QListWidget()
         self.presets_list.currentItemChanged.connect(self._preset_selected)
         lay.addWidget(self.presets_list, 1)
 
-        lay.addWidget(QLabel("Pattern presets:"))
+        _sec5 = QLabel("Pattern presets:")
+        _sec5.setObjectName("section")
+        lay.addWidget(_sec5)
         self.pattern_presets_list = QListWidget()
         self.pattern_presets_list.currentItemChanged.connect(
             self._pattern_preset_selected)
@@ -4782,7 +4897,9 @@ class MainWindow(QMainWindow):
             "are held out of Learn, Generate, and Replay until "
             "you decide."))
 
-        lay.addWidget(QLabel("Programs on this PC right now:"))
+        _sec = QLabel("Programs on this PC right now:")
+        _sec.setObjectName("section")
+        lay.addWidget(_sec)
         self.traps_programs = QListWidget()
         lay.addWidget(self.traps_programs, 1)
         row = QHBoxLayout()
@@ -4807,7 +4924,9 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.traps_scan_log)
 
         row = QHBoxLayout()
-        row.addWidget(QLabel("Flagged flows (held out):"))
+        _sec2 = QLabel("Flagged flows (held out):")
+        _sec2.setObjectName("section")
+        row.addWidget(_sec2)
         row.addStretch(1)
         scan_caps_btn = QPushButton("Scan saved captures")
         scan_caps_btn.clicked.connect(self._scan_saved_captures)
@@ -4842,8 +4961,10 @@ class MainWindow(QMainWindow):
         for btn in (excuse_btn, skip_btn, keep_btn):
             btn.setEnabled(False)
 
-        lay.addWidget(QLabel("Standing decisions (excuses and "
-                             "skips, revocable):"))
+        _sec3 = QLabel("Standing decisions (excuses and "
+                       "skips, revocable):")
+        _sec3.setObjectName("section")
+        lay.addWidget(_sec3)
         self.traps_rules = QListWidget()
         self.traps_rules.currentItemChanged.connect(
             self._trap_rule_selected)
