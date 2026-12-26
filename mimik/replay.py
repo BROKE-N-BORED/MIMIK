@@ -82,6 +82,18 @@ def replay_flow(flow, body=None, timeout=DEFAULT_TIMEOUT):
     endpoint's request_body — live flows don't carry theirs in the
     flow dict). ``None`` means the captured body.
     """
+    # Trap Scan gate (v0.11): a held-out flow is never replayed.
+    # Tripping a canary by replaying it is exactly what Trap Scan
+    # exists to prevent.
+    from . import traps
+    if traps.is_held_out(flow):
+        return {"ok": False, "status": None, "reason": "",
+                "headers": {}, "body": "", "truncated": False,
+                "elapsed": 0.0,
+                "error": "Trap Scan is holding this flow out as a "
+                         "possible trap, so it was not replayed. "
+                         "If it is real, excuse it on the Trap "
+                         "Scan tab."}
     req = flow.get("request") or {}
     method = (req.get("method") or "GET").upper()
     url = flow_url(flow)

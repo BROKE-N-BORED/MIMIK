@@ -1,7 +1,8 @@
 """MIMIK desktop GUI — a native Qt window, never a web page.
 
-One window, eight tabs: Record | Hosts and Learn | Generate | Assets |
-Clients | Binary | Doctor | Presets. Dark, plain, big readable text.
+One window, nine tabs: Record | Hosts and Learn | Generate | Assets |
+Clients | Binary | Doctor | Presets | Trap Scan. Dark, plain, big
+readable text.
 Warm graphite neutrals; one phosphor green accent for selection and
 focus only; red means recording.
 """
@@ -31,7 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import assets, binary, codegen, crypto, diff, doctor, export, filters, ghidra, howto, launch, log, presets, reblend_bridge, replay, sample, screenshot, store, unpin, update, websocket, wine
+from . import assets, binary, codegen, crypto, diff, doctor, export, filters, ghidra, howto, launch, log, presets, reblend_bridge, replay, sample, screenshot, store, traps, unpin, update, websocket, wine
 from . import __version__
 from .flows import fetch_flows
 from .recorder import ProxySession
@@ -979,6 +980,7 @@ class MainWindow(QMainWindow):
         tabs.addTab(self._binary_tab(), "Binary")
         tabs.addTab(self._doctor_tab(), "Doctor")
         tabs.addTab(self._presets_tab(), "Presets")
+        tabs.addTab(self._traps_tab(), "Trap Scan")
         self.tabs = tabs
         tabs.currentChanged.connect(self._tab_shown)
         self._build_menus()
@@ -1338,7 +1340,7 @@ class MainWindow(QMainWindow):
     # ---- background tasks + lazy tabs ----------------------------------------
 
     _TAB_KEYS = ("record", "hosts", "generate", "assets", "clients",
-                 "binary", "doctor", "presets")
+                 "binary", "doctor", "presets", "traps")
 
     def _run_task(self, label, fn, on_done, disable=()):
         """Run fn(worker) off the UI thread; on_done(ok, value) runs back
@@ -1899,6 +1901,8 @@ class MainWindow(QMainWindow):
             target = self.doctor_recheck_btn
         elif key == "presets":
             target = self.presets_list
+        elif key == "traps":
+            target = self.traps_list
         if target is not None and target.isEnabled():
             target.setFocus()
 
@@ -1923,6 +1927,9 @@ class MainWindow(QMainWindow):
             return self._run_doctor()
         if key == "presets":
             self._refresh_presets()
+            return True
+        if key == "traps":
+            self._refresh_traps()
             return True
         return True
 
@@ -3156,6 +3163,15 @@ class MainWindow(QMainWindow):
             if answer != QMessageBox.Yes:
                 return
         flow = endpoint["flow"]
+        if traps.is_held_out(flow):
+            # Trap Scan gate (v0.11): the HTTP path is refused
+            # inside replay_flow; the WebSocket path checks here.
+            QMessageBox.warning(
+                self, "MIMIK",
+                "Trap Scan is holding this flow out as a possible "
+                "trap, so it was not replayed. If it is real, "
+                "excuse it on the Trap Scan tab.")
+            return
         if endpoint.get("websocket"):
             # WebSocket replay (item 13): re-send the captured client
             # messages, show the transcript. The endpoint's messages
@@ -3756,6 +3772,12 @@ class MainWindow(QMainWindow):
             flows = har.load(data)
             store.save_flows(flows,
                              meta={"source": "import", "from": path})
+            # Trap Scan (v0.11): HAR traffic had no proxy in the
+            # middle, so it is the behaviour-change baseline.
+            try:
+                traps.note_baseline(flows)
+            except Exception as e:
+                log.log_error("gui har baseline", e)
             return ([h for h, _n in mitm_mod.hosts(flows)], len(flows))
 
         def done(ok, result):
@@ -3834,15 +3856,30 @@ class MainWindow(QMainWindow):
         lang = self.lang_combo.currentData()
 
         def work(worker):
+            # Trap Scan gate (v0.11): Gen builds only from
+            # verified-real flows, whichever source they came
+            # from, and the held-out count is reported, never
+            # silent.
+            held_out = 0
             if har_path:
-                eps = har.endpoints(har_path, host)
+                all_flows = har.load(har_path)
+                clean, held_out = traps.visible_flows(
+                    [f for f in all_flows
+                     if (f.get("request") or {}).get("host") == host])
+                eps = mitm_mod.endpoints_from_saved(clean, host)
             elif curl_path:
                 from .sources import curl
 
-                eps = mitm_mod.endpoints_from_saved(curl.load(curl_path),
-                                                    host)
+                all_flows = curl.load(curl_path)
+                clean, held_out = traps.visible_flows(
+                    [f for f in all_flows
+                     if (f.get("request") or {}).get("host") == host])
+                eps = mitm_mod.endpoints_from_saved(clean, host)
             else:
                 m, flows, source = self._flows()
+                flows, held_out = traps.visible_flows(
+                    [f for f in flows
+                     if (f.get("request") or {}).get("host") == host])
                 if source == "live":
                     try:
                         eps = mitm_mod.endpoints(m, flows, host)
@@ -3857,14 +3894,19 @@ class MainWindow(QMainWindow):
             src = codegen.generate(host, eps, polish=polish, preset=preset,
                                    preset_label=auth_label, applied=applied,
                                    lang=lang)
-            return src, applied
+            if traps.text_has_canary(src):
+                raise ValueError(
+                    "Trap Scan stopped this build: the generated "
+                    "client contains a canary value planted in a "
+                    "scanned program's files. Nothing was written.")
+            return src, applied, held_out
 
         def done(ok, result):
             if not ok:
                 QMessageBox.warning(self, "MIMIK",
                                     f"could not generate: {result}")
                 return
-            src, applied = result
+            src, applied, held_out = result
             from .cli import _default_out, _unique_out
 
             out = os.path.join(os.getcwd(), _default_out(host, lang))
@@ -3885,9 +3927,16 @@ class MainWindow(QMainWindow):
                 f.write(src)
             store.save_client_copy(os.path.basename(out), src)
             self.gen_out = out
+            trap_note = (
+                f"Trap Scan: {held_out} flow"
+                f"{'s' if held_out != 1 else ''} held out as "
+                "possible traps; this client was built without "
+                "them. Review them on the Trap Scan tab.\n\n"
+                if held_out else "")
             self.gen_log.setText(
-                (f"presets applied: {'; '.join(applied)}\n\n"
-                 if applied else "")
+                trap_note
+                + (f"presets applied: {'; '.join(applied)}\n\n"
+                   if applied else "")
                 + f"wrote {out}\n\n{src[:3000]}"
                 + ("\n…(truncated in this preview)"
                    if len(src) > 3000 else ""))
@@ -4720,6 +4769,237 @@ class MainWindow(QMainWindow):
 
         # No fetch here — the tab loads on first show (_tab_shown).
         return w
+
+    # ---- Trap Scan tab (v0.11) ------------------------------------
+
+    def _traps_tab(self):
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.addWidget(QLabel(
+            "Trap Scan keeps software traps out of what MIMIK "
+            "learns and builds: honey endpoints, planted canary "
+            "tokens, shadow flows, exhaust loops. Flagged flows "
+            "are held out of Learn, Generate, and Replay until "
+            "you decide."))
+
+        lay.addWidget(QLabel("Programs on this PC right now:"))
+        self.traps_programs = QListWidget()
+        lay.addWidget(self.traps_programs, 1)
+        row = QHBoxLayout()
+        scan_sel_btn = QPushButton("Scan selected program")
+        scan_sel_btn.clicked.connect(self._scan_selected_program)
+        self.traps_scan_sel_btn = scan_sel_btn
+        scan_sel_btn.setEnabled(False)
+        self.traps_programs.currentItemChanged.connect(
+            self._trap_program_selected)
+        row.addWidget(scan_sel_btn)
+        scan_file_btn = QPushButton("Scan a program file or folder…")
+        scan_file_btn.clicked.connect(self._scan_program_from_file)
+        row.addWidget(scan_file_btn)
+        refresh_btn = QPushButton("Refresh")
+        refresh_btn.clicked.connect(self._refresh_traps)
+        row.addWidget(refresh_btn)
+        row.addStretch(1)
+        lay.addLayout(row)
+
+        self.traps_scan_log = QLabel("")
+        self.traps_scan_log.setWordWrap(True)
+        lay.addWidget(self.traps_scan_log)
+
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Flagged flows (held out):"))
+        row.addStretch(1)
+        scan_caps_btn = QPushButton("Scan saved captures")
+        scan_caps_btn.clicked.connect(self._scan_saved_captures)
+        row.addWidget(scan_caps_btn)
+        lay.addLayout(row)
+        self.traps_list = QListWidget()
+        self.traps_list.currentItemChanged.connect(
+            self._trap_flag_selected)
+        lay.addWidget(self.traps_list, 2)
+
+        self.traps_detail = QTextEdit()
+        self.traps_detail.setReadOnly(True)
+        self.traps_detail.setPlaceholderText(
+            "Select a flagged flow to see why it was flagged.")
+        lay.addWidget(self.traps_detail, 1)
+
+        row = QHBoxLayout()
+        excuse_btn = QPushButton("Excuse (it is real, use it)")
+        excuse_btn.clicked.connect(self._trap_excuse)
+        self.traps_excuse_btn = excuse_btn
+        row.addWidget(excuse_btn)
+        skip_btn = QPushButton("Skip (drop it for this target)")
+        skip_btn.clicked.connect(self._trap_skip)
+        self.traps_skip_btn = skip_btn
+        row.addWidget(skip_btn)
+        keep_btn = QPushButton("Keep quarantined")
+        keep_btn.clicked.connect(self._trap_keep)
+        self.traps_keep_btn = keep_btn
+        row.addWidget(keep_btn)
+        row.addStretch(1)
+        lay.addLayout(row)
+        for btn in (excuse_btn, skip_btn, keep_btn):
+            btn.setEnabled(False)
+
+        lay.addWidget(QLabel("Standing decisions (excuses and "
+                             "skips, revocable):"))
+        self.traps_rules = QListWidget()
+        self.traps_rules.currentItemChanged.connect(
+            self._trap_rule_selected)
+        lay.addWidget(self.traps_rules, 1)
+        row = QHBoxLayout()
+        revoke_btn = QPushButton("Revoke selected decision")
+        revoke_btn.clicked.connect(self._trap_revoke)
+        self.traps_revoke_btn = revoke_btn
+        revoke_btn.setEnabled(False)
+        row.addWidget(revoke_btn)
+        row.addStretch(1)
+        lay.addLayout(row)
+
+        # No fetch here — the tab loads on first show (_tab_shown).
+        return w
+
+    def _refresh_traps(self):
+        state = traps.load_state()
+        scans = {s.get("program"): s for s in state["scans"]}
+        self.traps_programs.clear()
+        programs = traps.running_programs()
+        if not programs:
+            self.traps_programs.addItem(_empty_item(
+                "No running programs found."))
+        for prog in programs:
+            label = f"{prog['name']}  ({prog['path']})"
+            scan = scans.get(prog["path"])
+            if scan:
+                label += f"  -  {scan.get('verdict')}"
+            item = QListWidgetItem(label)
+            item.setData(Qt.UserRole, prog["path"])
+            self.traps_programs.addItem(item)
+
+        snap = _snapshot_list(self.traps_list)
+        self.traps_list.clear()
+        flags = sorted(state["flags"],
+                       key=lambda f: f.get("first_seen", 0))
+        if not flags:
+            self.traps_list.addItem(_empty_item(
+                "Nothing flagged. Captures are flowing into "
+                "Learn, Generate, and Replay normally."))
+        for flag in flags:
+            item = QListWidgetItem(
+                f"[{flag.get('state')}] {flag.get('kind')}: "
+                f"{flag.get('pattern')}")
+            item.setData(Qt.UserRole, flag.get("key"))
+            self.traps_list.addItem(item)
+        _restore_list(self.traps_list, snap)
+
+        self.traps_rules.clear()
+        if not state["rules"]:
+            self.traps_rules.addItem(_empty_item(
+                "No standing decisions yet."))
+        for i, rule in enumerate(state["rules"]):
+            label = (f"{rule.get('action')}: {rule.get('pattern')}"
+                     + (f"  (program: {rule['program']})"
+                        if rule.get("program") else ""))
+            item = QListWidgetItem(label)
+            item.setData(Qt.UserRole, i)
+            self.traps_rules.addItem(item)
+        self._trap_flag_selected()
+        self._trap_rule_selected()
+        self._trap_program_selected()
+
+    def _trap_program_selected(self, *_args):
+        item = self.traps_programs.currentItem()
+        self.traps_scan_sel_btn.setEnabled(
+            bool(item and item.data(Qt.UserRole)))
+
+    def _trap_flag_selected(self, *_args):
+        item = self.traps_list.currentItem()
+        key = item.data(Qt.UserRole) if item else None
+        enabled = bool(key)
+        for btn in (self.traps_excuse_btn, self.traps_skip_btn,
+                    self.traps_keep_btn):
+            btn.setEnabled(enabled)
+        if not key:
+            return
+        state = traps.load_state()
+        flag = next((f for f in state["flags"]
+                     if f.get("key") == key), None)
+        if flag is None:
+            return
+        lines = [f"Kind: {flag.get('kind')}",
+                 f"Flow: {flag.get('pattern')}",
+                 f"State: {flag.get('state')}",
+                 f"Why: {flag.get('reason')}"]
+        if flag.get("program"):
+            lines.append(f"Program: {flag['program']}")
+        self.traps_detail.setPlainText("\n".join(lines))
+
+    def _trap_rule_selected(self, *_args):
+        item = self.traps_rules.currentItem()
+        self.traps_revoke_btn.setEnabled(
+            bool(item and item.data(Qt.UserRole) is not None))
+
+    def _selected_trap_key(self):
+        item = self.traps_list.currentItem()
+        return item.data(Qt.UserRole) if item else None
+
+    def _trap_excuse(self):
+        key = self._selected_trap_key()
+        if key:
+            traps.decide(key, "excuse")
+            self._refresh_traps()
+
+    def _trap_skip(self):
+        key = self._selected_trap_key()
+        if key:
+            traps.decide(key, "skip")
+            self._refresh_traps()
+
+    def _trap_keep(self):
+        key = self._selected_trap_key()
+        if key:
+            traps.keep_quarantined(key)
+            self._refresh_traps()
+
+    def _trap_revoke(self):
+        item = self.traps_rules.currentItem()
+        if item and item.data(Qt.UserRole) is not None:
+            traps.revoke_rule(item.data(Qt.UserRole))
+            self._refresh_traps()
+
+    def _show_trap_scan(self, result):
+        lines = [f"{result['verdict']}: {result['program']}"]
+        lines += [f"  - {r}" for r in result["reasons"]]
+        if not result["reasons"]:
+            lines.append("  no trap signs found")
+        self.traps_scan_log.setText("\n".join(lines))
+
+    def _scan_selected_program(self):
+        item = self.traps_programs.currentItem()
+        if item and item.data(Qt.UserRole):
+            self._show_trap_scan(
+                traps.scan_program(item.data(Qt.UserRole)))
+            self._refresh_traps()
+
+    def _scan_program_from_file(self):
+        path = QFileDialog.getExistingDirectory(
+            self, "Choose the program's install folder",
+            os.path.expanduser("~"))
+        if not path:
+            path, _ = QFileDialog.getOpenFileName(
+                self, "Or choose the program file",
+                os.path.expanduser("~"), "All files (*)")
+        if path:
+            self._show_trap_scan(traps.scan_program(path))
+            self._refresh_traps()
+
+    def _scan_saved_captures(self):
+        made = traps.scan_saved_captures()
+        self.traps_scan_log.setText(
+            f"Scanned the saved captures: {len(made)} flow"
+            f"{'s' if len(made) != 1 else ''} newly flagged.")
+        self._refresh_traps()
 
     def _refresh_presets(self):
         sources = set()

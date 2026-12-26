@@ -49,7 +49,7 @@ import re
 from datetime import datetime
 from urllib.parse import urlparse
 
-from . import assets, codegen, extract, fingerprints, paths, store
+from . import assets, codegen, extract, fingerprints, paths, store, traps
 
 MAX_ENDPOINTS = 200
 MAX_ASSET_PATTERNS = 50
@@ -547,7 +547,11 @@ def _scope_inputs(name, base):
                 scope_name = manifest.get("group") or name
                 break
         return "group", scope_name, [], assets.list_assets(base, group=name)
-    return "host", name, store.load_host(name, base), \
+    # Trap Scan gate (v0.11): Learn only ever sees verified-real
+    # flows; quarantined and skipped flows are held out here.
+    host_flows, _held = traps.visible_flows(
+        store.load_host(name, base), base)
+    return "host", name, host_flows, \
         assets.list_assets(base, host=name)
 
 
@@ -735,7 +739,10 @@ def resolve_for_gen(host, flows=None, base=None):
     base = base or store.data_dir()
     app = load_preset(host, scope="host", base=base)
     if flows is None:
-        flows = store.load_host(host, base)
+        # Trap Scan gate (v0.11): preset matching for Gen also
+        # builds only from verified-real flows.
+        flows, _held = traps.visible_flows(
+            store.load_host(host, base), base)
     else:
         flows = [f for f in flows
                  if (f.get("request") or {}).get("host") == host]

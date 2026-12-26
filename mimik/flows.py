@@ -7,7 +7,7 @@ drifted in their log labels. Now there is one implementation; the
 CLI adds its HAR/cURL branches and its empty-store error on top,
 and the GUI adds its cache on top.
 """
-from . import filters, log, store
+from . import filters, log, store, traps
 from .sources import mitm as mitm_mod
 
 
@@ -29,6 +29,12 @@ def fetch_flows(where="fetch_flows"):
             store.save_flows(flows, mitm=m)
         except Exception as e:
             log.log_error(f"{where} save_flows", e)
+        # Trap Scan stage 2 (v0.11): flag trap-shaped flows as
+        # they arrive. A scan failure must never break a capture.
+        try:
+            traps.scan_flows(flows)
+        except Exception as e:
+            log.log_error(f"{where} trap scan", e)
         return m, flows, "live"
     except mitm_mod.MitmError:
         return None, store.load_all(), "saved"

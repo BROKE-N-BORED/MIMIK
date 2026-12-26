@@ -209,11 +209,11 @@ class GuiTests(unittest.TestCase):
         self.app.processEvents()
         self.assertTrue(win.isVisible())
         tabs = win.tabs
-        self.assertEqual(tabs.count(), 8)
+        self.assertEqual(tabs.count(), 9)
         titles = [tabs.tabText(i) for i in range(tabs.count())]
         self.assertEqual(titles, ["Record", "Hosts and Learn", "Generate",
                                   "Assets", "Clients", "Binary", "Doctor",
-                                  "Presets"])
+                                  "Presets", "Trap Scan"])
         # Qt eats a bare & in visible widget text (mnemonic marker — it
         # rendered as "_" in the tab bar while tabText() still returned the
         # raw string, so the old assertion stayed green on a wrong label).
@@ -3029,6 +3029,54 @@ class GuiTests(unittest.TestCase):
         finally:
             win.close()
 
+    def test_trap_scan_tab_lists_flag_and_excuse_works(self):
+        # v0.11: the Trap Scan tab lists flagged flows with their
+        # state, and the Excuse button moves one to excused (it
+        # then counts as a standing decision).
+        from mimik import traps
+        from mimik.gui import MainWindow
+
+        flow = {"id": "trap-gui-1",
+                "request": {"host": "traps.example.com",
+                            "method": "GET", "path": "/api/honey/x",
+                            "scheme": "https", "port": 443,
+                            "headers": []},
+                "response": {"status_code": 200, "headers": []}}
+        state = traps.load_state()
+        state["planted"].append({"path": "/api/honey/x",
+                                  "source": "honey.js.map",
+                                  "program": ""})
+        traps.save_state(state)
+        made = traps.scan_flows([flow])
+        self.assertEqual(len(made), 1)
+
+        win = MainWindow()
+        win.show()
+        try:
+            win.tabs.setCurrentIndex(8)  # Trap Scan tab
+            self.app.processEvents()
+            texts = [win.traps_list.item(r).text()
+                     for r in range(win.traps_list.count())]
+            self.assertTrue(any("honey" in t and "quarantined" in t
+                                for t in texts), texts)
+            row = next(r for r in range(win.traps_list.count())
+                       if "honey" in win.traps_list.item(r).text())
+            win.traps_list.setCurrentRow(row)
+            self.app.processEvents()
+            self.assertTrue(win.traps_excuse_btn.isEnabled())
+            self.assertIn("honey", win.traps_detail.toPlainText())
+            win._trap_excuse()
+            self.app.processEvents()
+            flag = next(f for f in traps.load_state()["flags"]
+                        if f["key"] == made[0]["key"])
+            self.assertEqual(flag["state"], traps.EXCUSED)
+            texts = [win.traps_list.item(r).text()
+                     for r in range(win.traps_list.count())]
+            self.assertTrue(any("excused" in t for t in texts),
+                            texts)
+        finally:
+            win.close()
+
     def test_focus_ring_rules_in_both_themes(self):
         # v0.6 T11 (a): a designed focus ring in both themes — a
         # phosphor green border on focused controls (v0.10 unslop:
@@ -3059,10 +3107,11 @@ class GuiTests(unittest.TestCase):
                 5: win.binary_analyze_btn,
                 6: win.doctor_recheck_btn,
                 7: win.presets_list,
+                8: win.traps_list,
             }
             # Record last: switching to the tab already shown fires
             # no signal, so it must be reached by a real switch.
-            for index in (1, 2, 3, 4, 5, 6, 7, 0):
+            for index in (1, 2, 3, 4, 5, 6, 7, 8, 0):
                 win.tabs.setCurrentIndex(index)
                 self.app.processEvents()
                 self.assertIs(win.focusWidget(), targets[index],

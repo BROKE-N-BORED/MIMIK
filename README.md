@@ -471,6 +471,38 @@ forget the passphrase the captures **cannot be recovered, by
 design** — there is no backdoor and no reset. Only captures are
 encrypted; presets and generated clients never hold secret values.
 
+## Trap Scan — keeping traps out (v0.11)
+
+Some apps carry traps for anything that watches them: honey
+endpoints that are not part of the real surface, canary tokens
+planted in files so a leak announces itself, shadow flows that
+answer differently from the real ones, loops built to drown a
+capture in decoys, and shields that serve synthetic telemetry
+when they spot a proxy. Capturing any of that as if it were real
+would poison what MIMIK learns and builds, so Trap Scan works in
+three stages:
+
+1. **Before capture**, scan the program itself (Trap Scan tab, or
+   `mimik traps scan <path>`). MIMIK reads its files for trap
+   signs — BLA markers, honey sourcemaps, canary-pattern
+   credentials, certificate pinning, observer-detection strings,
+   oversized decoys — and gives a plain-words verdict: Clean,
+   Suspicious, or Trap likely, with the reasons named. Canary
+   values are remembered as hashes only, never in plain text.
+2. **During capture**, flows are checked as they arrive: canary
+   carriers, honey endpoints, exhaust loops and endless
+   pagination, oversized payloads, shadow answers that
+   contradict the endpoint's usual shape, and answers that
+   change under the proxy versus a no-proxy (HAR) baseline.
+3. **Flagged flows are quarantined by default.** They do not
+   feed Learn, Generate, or Replay until you decide on the Trap
+   Scan tab (or `mimik traps`): **Skip** drops one for that
+   target, **Excuse** marks it real and remembers the excuse per
+   program + host + pattern (revocable), or it stays
+   quarantined. Generate always says in plain words when flows
+   were held out, and a generated client is refused outright if
+   it would contain a canary value.
+
 ## Binary analysis — Ghidra (v0.5)
 
 MIMIK can analyze a program file without running it. The analyzed

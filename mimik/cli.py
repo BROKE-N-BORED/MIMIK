@@ -16,6 +16,7 @@
     mimik delete <host>               delete a host's captures + client
     mimik sample                      load the built-in demo capture
     mimik update-check                check GitHub for a newer release
+    mimik traps [list|scan|...]       Trap Scan: flagged trap flows, program scans, excuses
     mimik exclude [list|add|remove]   manage the capture exclusion list
     mimik encrypt [on|off|status]     encrypt saved captures (passphrase)
     mimik assets [host]               list captured assets (images, models, ...)
@@ -46,7 +47,7 @@ import shutil
 import subprocess
 import sys
 
-from . import assets, binary, codegen, crypto, diff, doctor, export, filters, ghidra, launch, presets, reblend_bridge, sample, screenshot, store, unpin, update, wine
+from . import assets, binary, codegen, crypto, diff, doctor, export, filters, ghidra, launch, presets, reblend_bridge, sample, screenshot, store, traps, unpin, update, wine
 from . import __version__
 from .flows import fetch_flows
 from .recorder import ProxySession
@@ -60,9 +61,17 @@ def _flows_from_args(args):
     """(mitm_or_None, flows, source) — source is har/curl/live/saved."""
     if getattr(args, "har", None):
         try:
-            return None, har.load(args.har), "har"
+            flows = har.load(args.har)
         except har.HarError as e:
             raise SystemExit(str(e))
+        # Trap Scan (v0.11): HAR traffic was captured with no
+        # proxy in the middle, so it is the no-proxy baseline the
+        # behaviour-change check compares proxy traffic against.
+        try:
+            traps.note_baseline(flows)
+        except Exception as e:
+            log.log_error("cli har baseline", e)
+        return None, flows, "har"
     if getattr(args, "curl", None):
         text = args.curl
         try:
@@ -785,6 +794,12 @@ def cmd_import(args):
             flows = har.load(args.har)
         except har.HarError as e:
             raise SystemExit(str(e))
+        # Trap Scan (v0.11): imported HAR is no-proxy traffic, the
+        # behaviour-change baseline (same as --har elsewhere).
+        try:
+            traps.note_baseline(flows)
+        except Exception as e:
+            log.log_error("cli import baseline", e)
     elif args.curl:
         label = "cURL paste"
         text = args.curl
@@ -869,6 +884,22 @@ def _class_name(source):
 
 def cmd_gen(args):
     m, flows, source = _flows_from_args(args)
+    # Trap Scan gate (v0.11): Gen builds only from verified-real
+    # flows, and says in plain words when anything was held out.
+    host_flows = [f for f in flows
+                  if (f.get("request") or {}).get("host")
+                  == args.host]
+    flows, held_out = traps.visible_flows(host_flows)
+    if held_out:
+        print(f"Trap Scan: {held_out} flow"
+              f"{'s' if held_out != 1 else ''} held out as "
+              "possible traps; the client is built without them. "
+              "Review them with `mimik traps list`.",
+              file=sys.stderr)
+    if not flows and host_flows:
+        sys.exit(f"every captured flow for {args.host} is held "
+                 "out by Trap Scan; excuse the real ones with "
+                 "`mimik traps excuse` first")
     eps = _endpoints_from_args(args, m, flows, source)
     if not eps:
         sys.exit(f"no requests to {args.host} found")
@@ -903,6 +934,15 @@ def cmd_gen(args):
                            model=args.model, preset=preset,
                            preset_label=auth_label, applied=applied,
                            lang=lang)
+
+    # Trap Scan final gate (v0.11): a generated client must never
+    # contain a canary value. The flow gate makes this unreachable
+    # in normal use; if it ever fires, the client is refused, not
+    # shipped.
+    if traps.text_has_canary(src):
+        sys.exit("Trap Scan stopped this build: the generated "
+                 "client contains a canary value planted in a "
+                 "scanned program's files. No file was written.")
 
     parent = os.path.dirname(os.path.abspath(out))
     if parent:
@@ -1120,6 +1160,94 @@ def cmd_exclude_on(args):
 def cmd_exclude_off(args):
     presets.set_filtering_enabled(False)
     print("Capture filtering off, all hosts are captured.")
+
+
+def _trap_items():
+    """Flags in display order (oldest first), the numbering the
+    traps commands and the Trap Scan tab share."""
+    state = traps.load_state()
+    return state, sorted(state["flags"],
+                         key=lambda f: f.get("first_seen", 0))
+
+
+def _trap_item(args):
+    state, items = _trap_items()
+    if not (1 <= args.item <= len(items)):
+        sys.exit(f"no trap item {args.item}; run `mimik traps list`")
+    return items[args.item - 1]
+
+
+def cmd_traps_list(args):
+    state, items = _trap_items()
+    if not items:
+        print("no flows are flagged as possible traps")
+    for i, flag in enumerate(items, 1):
+        print(f"{i}. [{flag.get('state')}] {flag.get('kind')}: "
+              f"{flag.get('pattern')}")
+        print(f"   {flag.get('reason')}")
+        if flag.get("program"):
+            print(f"   program: {flag['program']}")
+    if state["rules"]:
+        print("\nstanding decisions (excuses and skips):")
+        for i, rule in enumerate(state["rules"], 1):
+            print(f"{i}. {rule.get('action')}: {rule.get('pattern')}"
+                  + (f" (program: {rule['program']})"
+                     if rule.get("program") else ""))
+    if state["scans"]:
+        print("\nprogram scans:")
+        for scan in state["scans"]:
+            print(f"  {scan.get('verdict')}: {scan.get('program')}")
+            for reason in scan.get("reasons", []):
+                print(f"    - {reason}")
+
+
+def cmd_traps_scan(args):
+    if not os.path.exists(args.path):
+        sys.exit(f"no such file or folder: {args.path}")
+    result = traps.scan_program(args.path)
+    print(f"{result['verdict']}: {result['program']}")
+    for reason in result["reasons"]:
+        print(f"  - {reason}")
+    if not result["reasons"]:
+        print("  no trap signs found")
+
+
+def cmd_traps_scan_captures(args):
+    made = traps.scan_saved_captures()
+    print(f"flagged {len(made)} flow"
+          f"{'s' if len(made) != 1 else ''} as possible traps; "
+          "run `mimik traps list` to review them")
+
+
+def cmd_traps_excuse(args):
+    flag = _trap_item(args)
+    traps.decide(flag["key"], "excuse")
+    print(f"excused: {flag.get('pattern')} (treated as real for "
+          "this program and host from now on; revoke with "
+          "`mimik traps revoke`)")
+
+
+def cmd_traps_skip(args):
+    flag = _trap_item(args)
+    traps.decide(flag["key"], "skip")
+    print(f"skipped: {flag.get('pattern')} (ignored for this "
+          "target from now on)")
+
+
+def cmd_traps_keep(args):
+    flag = _trap_item(args)
+    traps.keep_quarantined(flag["key"])
+    print(f"kept quarantined: {flag.get('pattern')}")
+
+
+def cmd_traps_revoke(args):
+    state = traps.load_state()
+    if not (1 <= args.rule <= len(state["rules"])):
+        sys.exit(f"no standing decision {args.rule}; run "
+                 "`mimik traps list`")
+    rule = traps.revoke_rule(args.rule - 1)
+    print(f"revoked {rule.get('action')}: {rule.get('pattern')} "
+          "(its flows are quarantined again)")
 
 
 def cmd_update_check(args):
@@ -1581,6 +1709,45 @@ def main(argv=None):
         "update-check",
         help="check GitHub for a newer MIMIK release")
     upd.set_defaults(func=cmd_update_check)
+
+    tp = sub.add_parser(
+        "traps",
+        help="Trap Scan: keep software traps (honey endpoints, "
+             "canary tokens, shadow flows, exhaust loops) out of "
+             "Learn, Gen, and Replay")
+    tp.set_defaults(func=cmd_traps_list)
+    tsub = tp.add_subparsers(dest="traps_cmd")
+    tsub.add_parser("list",
+                    help="list flagged flows and standing "
+                         "decisions").set_defaults(
+                             func=cmd_traps_list)
+    tsp = tsub.add_parser("scan",
+                          help="scan a program file or folder for "
+                               "trap signs before capturing it")
+    tsp.add_argument("path", help="program file or install folder")
+    tsp.set_defaults(func=cmd_traps_scan)
+    tsub.add_parser("scan-captures",
+                    help="run the trap filter over all saved "
+                         "captures").set_defaults(
+                             func=cmd_traps_scan_captures)
+    for name, fn, helptext in (
+            ("excuse", cmd_traps_excuse,
+             "this flagged item is real: use it, and remember "
+             "the excuse for that program and host"),
+            ("skip", cmd_traps_skip,
+             "drop this flagged item for that target from now on"),
+            ("keep", cmd_traps_keep,
+             "leave this flagged item quarantined")):
+        xp = tsub.add_parser(name, help=helptext)
+        xp.add_argument("item", type=int,
+                        help="item number from `mimik traps list`")
+        xp.set_defaults(func=fn)
+    xrp = tsub.add_parser("revoke",
+                          help="revoke a standing excuse or skip; "
+                               "its flows are quarantined again")
+    xrp.add_argument("rule", type=int,
+                     help="decision number from `mimik traps list`")
+    xrp.set_defaults(func=cmd_traps_revoke)
 
     ep = sub.add_parser(
         "exclude",

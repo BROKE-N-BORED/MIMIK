@@ -1,5 +1,36 @@
 # MIMIK Changelog
 
+## v0.11 — 2026-12-25
+
+Trap Scan: MIMIK now watches for software traps in the apps it
+captures, so a protected app cannot poison what MIMIK learns and
+builds. Three stages, per the requirement Joshua set on
+2026-11-21:
+
+- Pre-capture scan: the new Trap Scan tab (and `mimik traps
+  scan <path>`) reads a program's files for trap signs (BLA
+  markers, honey sourcemaps, canary-pattern credentials,
+  certificate pinning, observer-detection strings, oversized
+  decoys, deep-buried metadata) and gives a plain-words verdict
+  per program: Clean, Suspicious, or Trap likely, reasons named.
+  The tab also lists the programs running right now, with their
+  scan verdicts.
+- Live filter: flows are checked as they are captured. Canary
+  carriers (values planted in a scanned program's files; stored
+  as hashes only, never shown), honey endpoints, exhaust loops,
+  endless pagination, oversized payloads, shadow answers that
+  contradict an endpoint's usual shape, and behaviour changes
+  under the proxy versus a no-proxy (HAR) baseline are flagged.
+- Quarantine by default: flagged flows stay out of Learn,
+  Generate, and Replay until decided per item: Skip (drop for
+  that target), Excuse (real; remembered per program + host +
+  pattern + kind, revocable, and one app's excuse never covers
+  another), or keep quarantined. Generate states the held-out
+  count in plain words, and a client containing a canary value
+  is refused, never written. `mimik traps` covers the same
+  ground on the command line (list, scan, scan-captures, excuse,
+  skip, keep, revoke).
+
 ## v0.10 — 2026-12-25
 
 Unslop: the interface gets a designed theme of its own. No
