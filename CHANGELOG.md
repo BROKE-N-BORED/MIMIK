@@ -1,5 +1,31 @@
 # MIMIK Changelog
 
+## v0.10 — 2026-12-25
+
+Unslop: the interface gets a designed theme of its own. No
+features change; every screen keeps its layout and controls.
+
+- The violet is gone. The old theme put a violet accent on the
+  selected tab, every group title, the wordmark, every focus
+  ring, every button hover, the selected capture pad, the
+  banner, and the big primary buttons, over neutrals that were
+  themselves violet-tinted.
+- Both themes now run on warm graphite neutrals. One muted
+  phosphor green accent remains, used only for selection and
+  focus. Red still means recording, and nothing else.
+- Primary buttons are quiet off-white with dark text (dark
+  theme) or a dark slab with light text (light theme). The
+  wordmark and banner are plain text on a plain surface;
+  hierarchy comes from size and space.
+- Live readouts (the recording strip and the status chip) set
+  in monospace, like instrument readouts.
+- The app icon is recoloured to match: the same glyph, in
+  phosphor green on warm graphite.
+- Open UI examples consulted: Linear (near-untinted graphite
+  ramp, chrome quiet, colour only where it means something)
+  and Grafana (instrument planes, warm off-white text, mono
+  readings, one signal colour).
+
 ## v0.9 — 2026-11-19
 
 JavaScript clients: MIMIK now generates a second language, as a

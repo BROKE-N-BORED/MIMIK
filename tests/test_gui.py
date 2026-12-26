@@ -146,6 +146,21 @@ class GuiSourceTests(unittest.TestCase):
                            "QLabel#wordmark"):
                 self.assertIn(marker, sheet, f"{name}: {marker}")
 
+    def test_no_violet_left_in_theme_or_icon(self):
+        # v0.10 unslop guard: the old violet palette (accent, tints,
+        # and the violet-tinted neutrals) is gone from the GUI theme
+        # and the app icon. Warm graphite + one phosphor green now.
+        base = os.path.join(os.path.dirname(__file__), "..")
+        old_palette = ("#b48fdd", "#6b3fa0", "#3a2f4a", "#2e2438",
+                       "#e8ddf2", "#d9c8ea", "#17171c", "#1e1e24",
+                       "#222228", "#2c2c33", "#33333a", "#44444c")
+        for rel in (os.path.join("mimik", "gui.py"),
+                    os.path.join("icons", "mimik.svg")):
+            with open(os.path.join(base, rel)) as f:
+                text = f.read().lower()
+            for hexcode in old_palette:
+                self.assertNotIn(hexcode, text, f"{rel}: {hexcode}")
+
 
 HAS_REBLEND = _has_reblend()
 
@@ -891,7 +906,7 @@ class GuiTests(unittest.TestCase):
         self.assertFalse(rec.isNull())
         self.assertEqual(idle.size().width(), 32)
         self.assertEqual(idle.toImage().pixelColor(16, 16).name(),
-                         "#9a9aa2")
+                         "#a39e93")
         self.assertEqual(rec.toImage().pixelColor(16, 16).name(),
                          "#e06c6c")
 
@@ -3016,14 +3031,15 @@ class GuiTests(unittest.TestCase):
 
     def test_focus_ring_rules_in_both_themes(self):
         # v0.6 T11 (a): a designed focus ring in both themes — a
-        # violet border on focused controls, and a pad ring that
-        # never reads as selection (violet) or recording (red).
+        # phosphor green border on focused controls (v0.10 unslop:
+        # green replaced violet as the one accent), and a pad ring
+        # that never reads as selection (green) or recording (red).
         from mimik.gui import LIGHT_STYLESHEET, STYLESHEET
 
-        for sheet, violet in ((STYLESHEET, "#b48fdd"),
-                              (LIGHT_STYLESHEET, "#6b3fa0")):
+        for sheet, accent in ((STYLESHEET, "#7fb069"),
+                              (LIGHT_STYLESHEET, "#4c7a38")):
             self.assertIn("QPushButton:focus", sheet)
-            self.assertIn(f"border: 2px solid {violet}", sheet)
+            self.assertIn(f"border: 2px solid {accent}", sheet)
             self.assertIn("QFrame#pad:focus", sheet)
 
     def test_tab_switch_focuses_primary_action(self):
@@ -3159,7 +3175,7 @@ class GuiTests(unittest.TestCase):
         try:
             win._set_access("big_text", True)
             sheet = win.styleSheet()
-            self.assertIn("#17171c", sheet)
+            self.assertIn("#171613", sheet)
             self.assertIn("font-size: 18px", sheet)
             self.assertIn("font-size: 15px", sheet)
             self.assertNotIn("font-size: 14px", sheet)
@@ -3181,13 +3197,13 @@ class GuiTests(unittest.TestCase):
             sheet = win.styleSheet()
             self.assertIn("#000000", sheet)
             self.assertIn("#ffff00", sheet)
-            self.assertNotIn("#17171c", sheet)
+            self.assertNotIn("#171613", sheet)
             win._set_access("big_text", True)
             self.assertIn("font-size: 18px", win.styleSheet())
             self.assertIn("#000000", win.styleSheet())
             win._set_access("big_text", False)
             win._set_access("high_contrast", False)
-            self.assertIn("#17171c", win.styleSheet())
+            self.assertIn("#171613", win.styleSheet())
         finally:
             win.close()
 
@@ -4892,7 +4908,7 @@ class ThemeTests(unittest.TestCase):
 
         self._clear_settings()
         win = MainWindow()
-        self.assertIn("#17171c", win.styleSheet())
+        self.assertIn("#171613", win.styleSheet())
         self.assertTrue(win._dark_theme_action.isChecked())
         win.close()
 
@@ -4902,11 +4918,11 @@ class ThemeTests(unittest.TestCase):
         self._clear_settings()
         win = MainWindow()
         win.set_theme("light")
-        self.assertIn("#f2f2f4", win.styleSheet())
-        self.assertNotIn("#17171c", win.styleSheet())
+        self.assertIn("#f4f3ef", win.styleSheet())
+        self.assertNotIn("#171613", win.styleSheet())
         self.assertFalse(win._dark_theme_action.isChecked())
         win.set_theme("dark")
-        self.assertIn("#17171c", win.styleSheet())
+        self.assertIn("#171613", win.styleSheet())
         self.assertTrue(win._dark_theme_action.isChecked())
         win.close()
 
@@ -4916,9 +4932,9 @@ class ThemeTests(unittest.TestCase):
         self._clear_settings()
         win = MainWindow()
         win._dark_theme_action.trigger()  # unchecks: dark -> light
-        self.assertIn("#f2f2f4", win.styleSheet())
+        self.assertIn("#f4f3ef", win.styleSheet())
         win._dark_theme_action.trigger()  # checks: light -> dark
-        self.assertIn("#17171c", win.styleSheet())
+        self.assertIn("#171613", win.styleSheet())
         win.close()
 
     def test_theme_persists_across_restarts(self):
@@ -4931,7 +4947,7 @@ class ThemeTests(unittest.TestCase):
         self.app.processEvents()
 
         win2 = MainWindow()
-        self.assertIn("#f2f2f4", win2.styleSheet())
+        self.assertIn("#f4f3ef", win2.styleSheet())
         self.assertFalse(win2._dark_theme_action.isChecked())
         win2.close()
 

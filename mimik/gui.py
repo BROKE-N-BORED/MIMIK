@@ -2,7 +2,8 @@
 
 One window, eight tabs: Record | Hosts and Learn | Generate | Assets |
 Clients | Binary | Doctor | Presets. Dark, plain, big readable text.
-Accent violet #b48fdd only where needed.
+Warm graphite neutrals; one phosphor green accent for selection and
+focus only; red means recording.
 """
 import base64
 import html
@@ -37,7 +38,9 @@ from .recorder import ProxySession
 from .sources import har
 from .sources import mitm as mitm_mod
 
-ACCENT = "#b48fdd"
+# The one accent (v0.10 unslop): a muted phosphor green, used only
+# for selection and focus. The light theme's accent is #4c7a38.
+ACCENT = "#7fb069"
 
 # QSettings identity — explicit args, not the application name, so the
 # settings location is the same whether the window came from main() or
@@ -51,89 +54,95 @@ def _settings():
     return QSettings(SETTINGS_ORG, SETTINGS_APP)
 
 STYLESHEET = """
-QMainWindow, QWidget { background: #17171c; color: #e8e8ea; font-size: 14px; }
-QTabWidget::pane { border: 1px solid #33333a; }
-QTabBar::tab { background: #222228; padding: 10px 18px; margin-right: 2px; }
-QTabBar::tab:selected { background: #2c2c33; color: #b48fdd; }
-QPushButton { background: #2c2c33; border: 1px solid #44444c; border-bottom: 2px solid #55555e; border-radius: 6px; padding: 10px 16px; }
-QPushButton:hover { border-color: #b48fdd; }
-QPushButton:pressed { background: #232329; border-bottom: 1px solid #44444c; }
-QPushButton:disabled { color: #66666e; }
-QPushButton#big { font-size: 16px; padding: 14px; background: #3a2f4a; }
-QPushButton#big:pressed { background: #2e2438; }
-/* v0.6 T11: visible focus ring (entry 001): violet border, quiet. */
-QPushButton:focus, QToolButton:focus, QComboBox:focus, QListWidget:focus, QTableWidget:focus, QTextEdit:focus, QLineEdit:focus, QCheckBox:focus { border: 2px solid #b48fdd; }
+QMainWindow, QWidget { background: #171613; color: #ece9e1; font-size: 14px; }
+QTabWidget::pane { border: 1px solid #33322c; }
+QTabBar::tab { background: #201f1b; padding: 10px 18px; margin-right: 2px; }
+QTabBar::tab:selected { background: #2a2924; color: #ece9e1; }
+QPushButton { background: #27261f; border: 1px solid #45423a; border-bottom: 2px solid #55524a; border-radius: 6px; padding: 10px 16px; }
+QPushButton:hover { background: #2e2d26; }
+QPushButton:pressed { background: #1c1b17; border-bottom: 1px solid #45423a; }
+QPushButton:disabled { color: #6b675e; }
+QPushButton#big { font-size: 16px; padding: 14px; background: #ece9e1; color: #1c1b17; border: 1px solid #ece9e1; }
+QPushButton#big:hover { background: #ffffff; }
+QPushButton#big:pressed { background: #d8d4c9; }
+/* v0.6 T11: visible focus ring (entry 001): phosphor green, quiet. */
+QPushButton:focus, QToolButton:focus, QComboBox:focus, QListWidget:focus, QTableWidget:focus, QTextEdit:focus, QLineEdit:focus, QCheckBox:focus { border: 2px solid #7fb069; }
 QListWidget, QTableWidget, QTextEdit, QComboBox {
-    background: #1e1e24; border: 1px solid #33333a; }
+    background: #1f1e1a; border: 1px solid #33322c; }
+QListWidget::item:selected, QTableWidget::item:selected { background: #2c3626; color: #ece9e1; }
 QComboBox { padding: 6px; }
-QGroupBox { border: 1px solid #33333a; border-radius: 8px; margin-top: 12px; padding-top: 8px; }
-QGroupBox::title { color: #b48fdd; }
-QLabel#banner { background: #3a2f4a; padding: 8px 12px; font-weight: bold; }
-QLabel#explain { color: #9a9aa2; font-size: 12px; }
+QGroupBox { border: 1px solid #33322c; border-radius: 8px; margin-top: 12px; padding-top: 8px; }
+QGroupBox::title { color: #a39e93; }
+QLabel#banner { background: #26251f; padding: 8px 12px; }
+QLabel#explain { color: #a39e93; font-size: 12px; }
 QLabel#section { font-size: 15px; font-weight: bold; }
-QLabel#wordmark { font-size: 20px; font-weight: bold; color: #b48fdd; }
-QDialog { background: #232329; border: 1px solid #4a4a52; }
+QLabel#wordmark { font-size: 20px; color: #ece9e1; }
+QDialog { background: #201f1b; border: 1px solid #45423a; }
 QDialog QLabel { background: transparent; }
-QWidget#livestrip { background: #222228; }
+QWidget#livestrip { background: #201f1b; }
+QWidget#livestrip QLabel { font-family: monospace; }
 QLabel#livedot { color: #e06c6c; font-size: 16px; }
-QToolButton { background: #2c2c33; border: 1px solid #44444c; border-bottom: 2px solid #55555e; border-radius: 6px; padding: 8px 12px; text-align: left; }
-QToolButton:pressed { background: #232329; border-bottom: 1px solid #44444c; }
-QFrame#pad { background: #2c2c33; border: 1px solid #44444c; border-bottom: 2px solid #55555e; border-radius: 8px; }
-QFrame#tile { background: #26262c; border: 1px solid #3d3d46; border-radius: 16px; }
+QToolButton { background: #27261f; border: 1px solid #45423a; border-bottom: 2px solid #55524a; border-radius: 6px; padding: 8px 12px; text-align: left; }
+QToolButton:pressed { background: #1c1b17; border-bottom: 1px solid #45423a; }
+QFrame#pad { background: #27261f; border: 1px solid #45423a; border-bottom: 2px solid #55524a; border-radius: 8px; }
+QFrame#tile { background: #201f1b; border: 1px solid #3a382f; border-radius: 16px; }
 QFrame#tile QLabel { background: transparent; }
-QFrame#pad[padState="selected"] { border: 2px solid #b48fdd; background: #3a2f4a; }
-QFrame#pad[padState="recording"] { border: 2px solid #e06c6c; background: #3a2f2f; }
-QFrame#pad[padPressed="true"] { background: #232329; }
+QFrame#pad[padState="selected"] { border: 2px solid #7fb069; background: #232b1c; }
+QFrame#pad[padState="recording"] { border: 2px solid #e06c6c; background: #2e2120; }
+QFrame#pad[padPressed="true"] { background: #1c1b17; }
 /* v0.6 T11: a focused pad rings near-white, so focus never reads
-   as selection (violet) or recording (red). */
-QFrame#pad:focus { border: 2px solid #e8e8ea; }
+   as selection (green) or recording (red). */
+QFrame#pad:focus { border: 2px solid #ece9e1; }
 QLabel#padtitle { font-size: 15px; font-weight: bold; background: transparent; }
-QLabel#padtitle:disabled { color: #66666e; }
-QLabel#padsub { font-size: 12px; color: #9a9aa2; background: transparent; }
-QLabel#padsub:disabled { color: #66666e; }
+QLabel#padtitle:disabled { color: #6b675e; }
+QLabel#padsub { font-size: 12px; color: #a39e93; background: transparent; }
+QLabel#padsub:disabled { color: #6b675e; }
 """
 
 LIGHT_STYLESHEET = """
-QMainWindow, QWidget { background: #f2f2f4; color: #1c1c1e; font-size: 14px; }
-QTabWidget::pane { border: 1px solid #c9c9cf; }
-QTabBar::tab { background: #e2e2e8; padding: 10px 18px; margin-right: 2px; }
-QTabBar::tab:selected { background: #ffffff; color: #6b3fa0; }
-QPushButton { background: #ffffff; border: 1px solid #b9b9c0; border-bottom: 2px solid #a9a9b0; border-radius: 6px; padding: 10px 16px; }
-QPushButton:hover { border-color: #b48fdd; }
-QPushButton:pressed { background: #e8e8ec; border-bottom: 1px solid #b9b9c0; }
-QPushButton:disabled { color: #9a9aa2; }
-QPushButton#big { font-size: 16px; padding: 14px; background: #e8ddf2; }
-QPushButton#big:pressed { background: #d9c8ea; }
-/* v0.6 T11: visible focus ring (entry 001): violet border, quiet. */
-QPushButton:focus, QToolButton:focus, QComboBox:focus, QListWidget:focus, QTableWidget:focus, QTextEdit:focus, QLineEdit:focus, QCheckBox:focus { border: 2px solid #6b3fa0; }
+QMainWindow, QWidget { background: #f4f3ef; color: #1e1d1a; font-size: 14px; }
+QTabWidget::pane { border: 1px solid #d5d2c9; }
+QTabBar::tab { background: #e8e6df; padding: 10px 18px; margin-right: 2px; }
+QTabBar::tab:selected { background: #ffffff; color: #1e1d1a; }
+QPushButton { background: #ffffff; border: 1px solid #c2bfb4; border-bottom: 2px solid #aeaa9e; border-radius: 6px; padding: 10px 16px; }
+QPushButton:hover { background: #f7f6f2; }
+QPushButton:pressed { background: #eae8e1; border-bottom: 1px solid #c2bfb4; }
+QPushButton:disabled { color: #a09c91; }
+QPushButton#big { font-size: 16px; padding: 14px; background: #26251f; color: #f2f0e9; border: 1px solid #26251f; }
+QPushButton#big:hover { background: #35332c; }
+QPushButton#big:pressed { background: #100f0d; }
+/* v0.6 T11: visible focus ring (entry 001): phosphor green, quiet. */
+QPushButton:focus, QToolButton:focus, QComboBox:focus, QListWidget:focus, QTableWidget:focus, QTextEdit:focus, QLineEdit:focus, QCheckBox:focus { border: 2px solid #4c7a38; }
 QListWidget, QTableWidget, QTextEdit, QComboBox {
-    background: #ffffff; border: 1px solid #c9c9cf; }
+    background: #ffffff; border: 1px solid #d5d2c9; }
+QListWidget::item:selected, QTableWidget::item:selected { background: #e2ecd6; color: #1e1d1a; }
 QComboBox { padding: 6px; }
-QGroupBox { border: 1px solid #c9c9cf; border-radius: 8px; margin-top: 12px; padding-top: 8px; }
-QGroupBox::title { color: #6b3fa0; }
-QLabel#banner { background: #e8ddf2; padding: 8px 12px; font-weight: bold; }
-QLabel#explain { color: #66666e; font-size: 12px; }
+QGroupBox { border: 1px solid #d5d2c9; border-radius: 8px; margin-top: 12px; padding-top: 8px; }
+QGroupBox::title { color: #5e5b52; }
+QLabel#banner { background: #e8e6df; padding: 8px 12px; }
+QLabel#explain { color: #5e5b52; font-size: 12px; }
 QLabel#section { font-size: 15px; font-weight: bold; }
-QLabel#wordmark { font-size: 20px; font-weight: bold; color: #6b3fa0; }
-QDialog { background: #ffffff; border: 1px solid #b9b9c0; }
+QLabel#wordmark { font-size: 20px; color: #1e1d1a; }
+QDialog { background: #ffffff; border: 1px solid #c2bfb4; }
 QDialog QLabel { background: transparent; }
-QWidget#livestrip { background: #e2e2e8; }
+QWidget#livestrip { background: #e8e6df; }
+QWidget#livestrip QLabel { font-family: monospace; }
 QLabel#livedot { color: #c0392b; font-size: 16px; }
-QToolButton { background: #ffffff; border: 1px solid #b9b9c0; border-bottom: 2px solid #a9a9b0; border-radius: 6px; padding: 8px 12px; text-align: left; }
-QToolButton:pressed { background: #e8e8ec; border-bottom: 1px solid #b9b9c0; }
-QFrame#pad { background: #ffffff; border: 1px solid #b9b9c0; border-bottom: 2px solid #a9a9b0; border-radius: 8px; }
-QFrame#tile { background: #f4f4f6; border: 1px solid #d0d0d6; border-radius: 16px; }
+QToolButton { background: #ffffff; border: 1px solid #c2bfb4; border-bottom: 2px solid #aeaa9e; border-radius: 6px; padding: 8px 12px; text-align: left; }
+QToolButton:pressed { background: #eae8e1; border-bottom: 1px solid #c2bfb4; }
+QFrame#pad { background: #ffffff; border: 1px solid #c2bfb4; border-bottom: 2px solid #aeaa9e; border-radius: 8px; }
+QFrame#tile { background: #faf9f6; border: 1px solid #d5d2c9; border-radius: 16px; }
 QFrame#tile QLabel { background: transparent; }
-QFrame#pad[padState="selected"] { border: 2px solid #6b3fa0; background: #e8ddf2; }
-QFrame#pad[padState="recording"] { border: 2px solid #c0392b; background: #f2dddd; }
-QFrame#pad[padPressed="true"] { background: #e8e8ec; }
+QFrame#pad[padState="selected"] { border: 2px solid #4c7a38; background: #e7efdb; }
+QFrame#pad[padState="recording"] { border: 2px solid #c0392b; background: #f4e3e0; }
+QFrame#pad[padPressed="true"] { background: #eae8e1; }
 /* v0.6 T11: a focused pad rings near-black, so focus never reads
-   as selection (violet) or recording (red). */
-QFrame#pad:focus { border: 2px solid #1c1c1e; }
+   as selection (green) or recording (red). */
+QFrame#pad:focus { border: 2px solid #1e1d1a; }
 QLabel#padtitle { font-size: 15px; font-weight: bold; background: transparent; }
-QLabel#padtitle:disabled { color: #9a9aa2; }
-QLabel#padsub { font-size: 12px; color: #66666e; background: transparent; }
-QLabel#padsub:disabled { color: #9a9aa2; }
+QLabel#padtitle:disabled { color: #a09c91; }
+QLabel#padsub { font-size: 12px; color: #5e5b52; background: transparent; }
+QLabel#padsub:disabled { color: #a09c91; }
 """
 
 HIGH_CONTRAST_STYLESHEET = """
@@ -797,7 +806,7 @@ def window_icon():
     return icon
 
 
-_TRAY_COLORS = {"idle": "#9a9aa2", "recording": "#e06c6c"}
+_TRAY_COLORS = {"idle": "#a39e93", "recording": "#e06c6c"}
 
 
 def _tray_pixmap(state):
@@ -809,7 +818,7 @@ def _tray_pixmap(state):
     pix.fill(Qt.transparent)
     painter = QPainter(pix)
     painter.setRenderHint(QPainter.Antialiasing)
-    painter.setBrush(QBrush(QColor(_TRAY_COLORS.get(state, "#9a9aa2"))))
+    painter.setBrush(QBrush(QColor(_TRAY_COLORS.get(state, "#a39e93"))))
     painter.setPen(Qt.NoPen)
     painter.drawEllipse(4, 4, 24, 24)
     painter.end()
